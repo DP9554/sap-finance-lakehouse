@@ -1,0 +1,40 @@
+name: CI-CD
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install '.[test]'
+      - run: pytest -q
+      - run: python -m compileall -q src
+      - run: docker build -t sap-ecc-iceberg .
+      - run: docker run --rm sap-ecc-iceberg
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - env:
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+        run: |
+          aws s3 cp src/sap_finance/pipeline.py s3://${{ vars.ARTIFACT_BUCKET }}/glue/pipeline.py
+          aws glue update-job --job-name "${{ vars.GLUE_JOB_NAME }}" --job-update "$(python infra/job_update.py)"

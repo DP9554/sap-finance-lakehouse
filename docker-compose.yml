@@ -1,0 +1,9 @@
+services:
+  tests:
+    build: .
+    command: pytest -q
+  generator:
+    build: .
+    volumes:
+      - ./data:/app/data
+    command: python -m sap_finance.generate --out data --documents 100
