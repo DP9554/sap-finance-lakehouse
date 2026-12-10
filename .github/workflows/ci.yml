@@ -20,7 +20,7 @@ jobs:
       - run: docker build -t sap-ecc-iceberg .
       - run: docker run --rm sap-ecc-iceberg
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' && vars.ENABLE_AWS_DEPLOY == 'true'
     needs: test
     runs-on: ubuntu-latest
     environment: production
